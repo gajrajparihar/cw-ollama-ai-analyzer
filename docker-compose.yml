@@ -1,0 +1,113 @@
+services:
+
+  # langflow:
+  #   image: langflowai/langflow:1.5.1   
+  #   command: ["python", "-m", "langflow", "run", "--host", "0.0.0.0", "--port", "7860", "--workers", "4"]
+  #   ports: ["7860:7860"]
+  #   env_file: 
+  #   - .env.langflow
+  #   volumes:
+  #     - ./config:/config
+  #   depends_on: [langflow-postgres, ollama]
+  #   networks: [openwebui-network]
+
+  # langflow-postgres:
+  #   image: postgres:16
+  #   environment:
+  #     POSTGRES_USER: langflow
+  #     POSTGRES_PASSWORD: langflow
+  #     POSTGRES_DB: langflow
+  #   volumes:
+  #     - langflow-pg-data:/var/lib/postgresql/data
+  #   networks: [openwebui-network]
+    
+    
+  ollama:
+    image: ollama/ollama:0.6.6
+    ports:
+    - '11434:11434'
+    volumes: 
+    - ollama_models:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    environment:
+      - OLLAMA_GPU_LAYERS=35
+      - OLLAMA_NUM_THREADS=4
+    restart: unless-stopped
+    networks: [openwebui-network]
+    #entrypoint: ["/bin/sh", "-c", "ollama serve & sleep 3  && wait"]
+    #entrypoint: ["/bin/sh", "-c", "ollama serve & sleep 3 && ollama pull nomic-embed-text && ollama pull qwen2.5:7b-instruct-q4_K_M && wait"]
+
+  qdrant:
+    image: qdrant/qdrant:v1.2.0
+    ports: ["6333:6333"]
+    volumes: 
+      - qdrant_data:/qdrant/storage
+    networks: [openwebui-network]
+  
+  openwebui:
+    image: ghcr.io/open-webui/open-webui:0.6.9
+    ports: ["3000:8080"]
+    env_file: .env.openwebui
+    volumes: 
+      - openwebui-data:/app/backend/data
+      - ./openwebui-tools:/app/backend/data/custom_tools
+    depends_on: [ollama]
+    restart: unless-stopped
+    networks: [openwebui-network]
+
+  log_embedder:
+    build: ./log_embedder
+    env_file:
+      - .env.log_embedder
+    depends_on:
+    - ollama
+    networks: [openwebui-network]
+  
+  rag_api:
+    build: ./rag_api
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.rag_api
+    depends_on:
+      - qdrant
+      - ollama
+    networks: [openwebui-network]
+    restart: unless-stopped
+
+  # frontend:
+  #   build: ./frontend
+  #   container_name: frontend
+  #   ports:
+  #   - "3000:80"
+  #   depends_on:
+  #   - backend
+  #   networks: [openwebui-network]
+
+  # proxy:
+  #   build: ./proxy
+  #   container_name: proxy
+  #   ports:
+  #   - "80:80"
+  #   depends_on:
+  #   - backend
+  #   - langflow
+  #   - ollama
+  #   networks: [openwebui-network]
+
+networks:
+  openwebui-network:
+    driver: bridge
+
+volumes:
+  langflow-pg-data:
+  langflow-data:
+  ollama_models:
+  qdrant_data:
+  openwebui-data:

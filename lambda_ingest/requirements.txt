@@ -1,0 +1,5 @@
+boto3
+qdrant-client
+sentence-transformers
+torch
+numpy

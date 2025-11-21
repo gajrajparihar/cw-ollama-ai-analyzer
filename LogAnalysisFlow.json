@@ -1,0 +1,129 @@
+{
+  "schema_version": "1",
+  "name": "LogSearchPipeline",
+  "description": "Retrieve logs from Qdrant and generate answers using Ollama.",
+  "nodes": [
+    {
+      "id": "chat_input",
+      "type": "ChatInput",
+      "position": { "x": 80, "y": 200 },
+      "data": {
+        "input_type": "chat",
+        "placeholder": "Ask about log issues..."
+      }
+    },
+    {
+      "id": "prompt_embed",
+      "type": "PromptTemplate",
+      "position": { "x": 300, "y": 200 },
+      "data": {
+        "template": "{input}",
+        "input_variables": ["input"]
+      }
+    },
+    {
+      "id": "ollama_embed",
+      "type": "OllamaEmbeddings",
+      "position": { "x": 520, "y": 200 },
+      "data": {
+        "ollama_model": "nomic-embed-text:latest",
+        "ollama_base_url": "http://ollama:11434"
+      }
+    },
+    {
+      "id": "qdrant_search",
+      "type": "Qdrant",
+      "position": { "x": 760, "y": 200 },
+      "data": {
+        "url": "http://qdrant:6333",
+        "collection_name": "LogsCollection",
+        "search_query": "{input}",
+        "limit": 5
+      }
+    },
+    {
+      "id": "parser",
+      "type": "Parser",
+      "position": { "x": 1000, "y": 200 },
+      "data": {
+        "mode": "stringify"
+      }
+    },
+    {
+      "id": "prompt_llm",
+      "type": "PromptTemplate",
+      "position": { "x": 1220, "y": 200 },
+      "data": {
+        "template": "You are a log analysis assistant.\nUser query:\n{query}\nRelevant logs:\n{logs}",
+        "input_variables": ["query", "logs"]
+      }
+    },
+    {
+      "id": "ollama_chat",
+      "type": "Ollama",
+      "position": { "x": 1450, "y": 200 },
+      "data": {
+        "base_url": "http://ollama:11434",
+        "model_name": "qwen2.5:7b-instruct",
+        "temperature": 0.1,
+        "system_message": "You are a log analysis assistant. Provide precise, actionable answers."
+      }
+    },
+    {
+      "id": "chat_output",
+      "type": "ChatOutput",
+      "position": { "x": 1680, "y": 200 },
+      "data": {}
+    }
+  ],
+  "edges": [
+    {
+      "source": "chat_input",
+      "sourceHandle": "output",
+      "target": "prompt_embed",
+      "targetHandle": "input"
+    },
+    {
+      "source": "prompt_embed",
+      "sourceHandle": "output",
+      "target": "ollama_embed",
+      "targetHandle": "input"
+    },
+    {
+      "source": "ollama_embed",
+      "sourceHandle": "output",
+      "target": "qdrant_search",
+      "targetHandle": "embedding"
+    },
+    {
+      "source": "qdrant_search",
+      "sourceHandle": "output",
+      "target": "parser",
+      "targetHandle": "input"
+    },
+    {
+      "source": "chat_input",
+      "sourceHandle": "output",
+      "target": "prompt_llm",
+      "targetHandle": "query"
+    },
+    {
+      "source": "parser",
+      "sourceHandle": "output",
+      "target": "prompt_llm",
+      "targetHandle": "logs"
+    },
+    {
+      "source": "prompt_llm",
+      "sourceHandle": "output",
+      "target": "ollama_chat",
+      "targetHandle": "input"
+    },
+    {
+      "source": "ollama_chat",
+      "sourceHandle": "output",
+      "target": "chat_output",
+      "targetHandle": "input"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "ecs_log_analyzer",
+  "version": "0.1.0",
+  "description": "Query ECS logs from Qdrant via custom RAG API",
+  "entry_point": "register.py",
+  "functions": [
+    {
+      "name": "search_ecs_logs",
+      "description": "Search ECS logs through RAG API",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Log query or question about ECS logs"
+          }
+        },
+        "required": ["query"]
+      }
+    }
+  ]
+}
